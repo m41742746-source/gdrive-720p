@@ -1,30 +1,43 @@
 name: Convert GDrive 4K to 720p
 on:
   workflow_dispatch:
+    inputs:
+      folder_id:
+        description: 'Google Drive Folder ID'
+        required: true
+        default: '1NxfrZg-WQxF5gfHhBnWzxTFw99p9PpR-'
+      batch_name:
+        description: 'Batch Name (Day1, Day2, etc.)'
+        required: true
+        default: 'Day1'
 
 jobs:
   convert:
     runs-on: ubuntu-latest
     steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          df -h
+
       - name: Install tools
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg python3-pip
           pip install gdown
 
-      - name: Download from Google Drive
+      - name: Download and convert one by one
         run: |
           mkdir -p input output
-          gdown --folder "141qvtBDqo5v_URDWqo0qxKxeYrBWXLW3" -O input/
-
-      - name: Convert all to 720p
-        run: |
+          gdown --folder "${{ github.event.inputs.folder_id }}" -O input/
           find input/ -type f \( -iname "*.mp4" -o -iname "*.mov" -o -iname "*.mkv" -o -iname "*.avi" \) | while read f; do
             filename=$(basename "$f")
-            ffmpeg -nostdin -i "$f" -vf "scale=-2:720" -c:v libx264 -preset ultrafast -crf 23 -c:a copy "output/720p_$filename"
+            echo "Converting $filename..."
+            ffmpeg -nostdin -i "$f" -vf "scale=-2:720" -c:v libx264 -preset ultrafast -crf 24 -c:a copy "output/720p_$filename"
+            rm -f "$f"
           done
 
       - name: Upload 720p videos
         uses: actions/upload-artifact@v4
         with:
-          name: 720p-videos
+          name: 720p-${{ github.event.inputs.batch_name }}
           path: output/
