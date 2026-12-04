@@ -1,0 +1,30 @@
+name: Convert GDrive 4K to 720p
+on:
+  workflow_dispatch:
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg python3-pip
+          pip install gdown
+
+      - name: Download from Google Drive
+        run: |
+          mkdir -p input output
+          gdown --folder "141qvtBDqo5v_URDWqo0qxKxeYrBWXLW3" -O input/
+
+      - name: Convert all to 720p
+        run: |
+          find input/ -type f \( -iname "*.mp4" -o -iname "*.mov" -o -iname "*.mkv" -o -iname "*.avi" \) | while read f; do
+            filename=$(basename "$f")
+            ffmpeg -nostdin -i "$f" -vf "scale=-2:720" -c:v libx264 -preset ultrafast -crf 23 -c:a copy "output/720p_$filename"
+          done
+
+      - name: Upload 720p videos
+        uses: actions/upload-artifact@v4
+        with:
+          name: 720p-videos
+          path: output/
